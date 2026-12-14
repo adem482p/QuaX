@@ -1,0 +1,46 @@
+name: build
+
+on:
+  workflow_dispatch:
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Clone the repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+
+      - name: Install and set up Java
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: 'zulu'
+          java-version: '25.x'
+
+      - name: Install and set up Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version-file: .fvmrc
+          cache: true
+
+      - name: Generate icons
+        uses: ./.github/actions/generate-icons
+
+      - name: Generate the sources
+        run: |
+          flutter clean
+          flutter config --no-analytics
+          flutter pub get
+          dart run dart_pubspec_licenses:generate
+          dart run intl_utils:generate
+          dart run flutter_iconpicker:generate_packs --packs material
+
+      - name: Build arm64 APK
+        run: flutter build apk --release --no-tree-shake-icons --target-platform=android-arm64
+
+      - name: Archive arm64 APK
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: apk-arm64
+          path: build/app/outputs/flutter-apk/*.apk
